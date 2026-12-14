@@ -105,7 +105,10 @@ sealed class MainForm : Form
                 _ = ListModelsAsync(BaseUrl(msg));
                 break;
             case "chat":
-                _ = ChatAsync((string)msg["id"]!, BaseUrl(msg), msg["body"]!);
+                _ = StreamAsync((string)msg["id"]!, BaseUrl(msg) + "/api/chat", msg["body"]!);
+                break;
+            case "pull":
+                _ = StreamAsync((string)msg["id"]!, BaseUrl(msg) + "/api/pull", msg["body"]!);
                 break;
             case "stop":
                 if (_running.TryGetValue((string)msg["id"]!, out var cts)) cts.Cancel();
@@ -136,13 +139,14 @@ sealed class MainForm : Form
         }
     }
 
-    async Task ChatAsync(string id, string baseUrl, JsonNode body)
+    /// <summary>POSTs to an Ollama streaming endpoint (/api/chat, /api/pull) and relays each JSON line to the page.</summary>
+    async Task StreamAsync(string id, string endpoint, JsonNode body)
     {
         var cts = new CancellationTokenSource();
         _running[id] = cts;
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/api/chat")
+            using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
                 Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
             };
